@@ -1,9 +1,9 @@
 {
   "name": "puppy-workflow",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
-  "description": "A beginner view of the running Harness session: a real-time 3D island garden drawn as pixel art (three.js, Blender model) where dogs act out every real tool call and a whale stands for the model.",
+  "description": "A beginner view of the running Harness session: a small real-time 3D island garden (three.js, Blender-script models) where puppies act out every real tool call, with varied, playful reactions, and a whale stands for the model.",
   "license": "MIT",
   "exports": {
     ".": "./index.js",
@@ -17,18 +17,26 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "stage3d.js",
-    "pixel-look.js",
-    "assets/island.glb",
+    "game/*.js",
+    "assets/greyhound.glb",
+    "assets/shiba.glb",
+    "assets/corgi.glb",
+    "assets/beagle.glb",
+    "assets/pom.glb",
+    "assets/whale.glb",
     "vendor/**",
     "README.md"
   ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
     }
   }
 }

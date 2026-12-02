@@ -1,10 +1,10 @@
-<p align="center"><img src="media/clip.gif" width="826" alt="A pixel-art island where puppies act out what the AI is doing"></p>
+<p align="center"><img src="media/island.png" width="826" alt="A small 3D island garden where puppies act out what the AI is doing"></p>
 
 <h1 align="center">小狗工作台 · Puppy Workbench</h1>
 
 <p align="center">
-一个 DeepSeek Harness（DSH）插件：把 AI 在你电脑上做的每一步，画成一座像素小岛上的小狗故事。<br>
-A DSH plugin that turns every real step your AI agent takes into a little pixel-art island where puppies act it out.
+一个 DeepSeek Harness（DSH）插件：把 AI 在你电脑上做的每一步，演成一座小岛花园里的小狗故事。<br>
+A DSH plugin that turns every real step your AI agent takes into a little island garden where puppies act it out.
 </p>
 
 <p align="center"><a href="#中文">中文</a> · <a href="#english">English</a></p>
@@ -17,32 +17,35 @@ A DSH plugin that turns every real step your AI agent takes into a little pixel-
 
 第一次用 AI Agent 的人常问：「它到底在我电脑上干什么？」日志看不懂，命令看不懂。
 
-小狗工作台把**正在运行的真实会话**画成一座小岛：
+小狗工作台把**正在运行的真实会话**演成一座小岛花园：
 
 | 画面里 | 实际上 |
 |---|---|
 | 小岛 | 你的电脑 |
-| 一只小狗 | 一个 AI 会话；领队是你直接对话的 AI，帮手是它派出去的子 Agent |
-| 海里的鲸鱼 | 大模型。每一步之前小狗都抬头问鲸鱼；鲸鱼冒的泡泡越多，大模型这次真实想得越久 |
-| 花圃（木牌写文件夹名） | 闻花 = 读文件，种花 = 写文件 |
-| 风车 | 跑终端命令；失败冒黑烟 |
-| 岸边工具棚 | 接到 AI 上的本机软件（MCP，模型上下文协议） |
-| 海那边的浮标和邮船 | 上网取网页 |
-| 远处的小浮岛和海鸥 | 云端服务 |
-| 小屋门口 | 你。需要你批准时，小狗抱着花坐在门口举牌「可以吗？」 |
+| 穿珊瑚色毛衣的小灵缇 | AI 本身：你直接对话的那个 AI。它在你电脑的哪里干活，它就跑到哪里 |
+| 柴犬、柯基、比格、博美 | AI 派出去的帮手（子 Agent）；干完活回狗窝睡觉 |
+| 海里的鲸鱼 | 大模型，在 DeepSeek 的服务器上。每一步之前小狗都抬头问它，鲸鱼放出一颗光点飞向小狗 |
+| 四块花圃（木牌写文件夹名） | 最常用的四个文件夹。闻花 = 读文件，刨土种花 = 写文件，写成功就长出一朵花 |
+| 花盆 | 其他文件夹，一个一盆，一个都不藏 |
+| 风车 | 在你电脑上跑命令，跑的时候转得飞快 |
+| 工具棚 | 接到 AI 上的本机软件 |
+| 码头 | 上网 |
+| 远处的小浮岛 | 云端服务 |
+| 小屋门口 | 你。AI 要你同意、或者把结果交给你时，小狗会跑到门口 |
 | 鲸鱼喷出彩虹 | AI 给了你最终回答 |
 
-小狗的反应跟着真实结果走：读到东西摇尾巴，失败了垂头甩脑袋，帮手交差时和领队碰碰鼻子。闲着的时候会闻闻地、挠耳朵、追蝴蝶——这些只是在玩，图鉴里写明了。
+AI 留下的东西会掉在地上：📄 改过的文件、❗ 出的错、🎁 交给你的结果、✋ 等你同意的事。点一下就能看是什么，看完点「我看过了」。
 
-<p align="center"><img src="media/rainbow.png" width="640" alt="鲸鱼喷出彩虹：AI 给出了最终回答"></p>
+<p align="center"><img src="media/puppies.png" width="640" alt="小屋门口的领队小灵缇和狗窝边睡觉的帮手们"></p>
 
 ### 特点
 
-- **全是真的**：每个动作都对应会话日志里一条真实记录，点开能看原始内容。唯一的推测是「连线」（东西从哪来、写到哪去），界面上标明了。
-- **不会突然冒出来**：花从芽长出来，帮手从一团绒毛里长大，牌子翻面换字。
-- **沉浸模式**：点「文字」把所有标注淡出，只留小狗的对话气泡和动画。
-- **三维像素画**：Blender 建模、three.js 实时渲染，再画成像素画。不支持 WebGL 时退回平面版。
-- **照顾「减少动态效果」**：系统开启时只用约 0.15 秒的淡入淡出。
+- **全是真的**：每个动作都对应会话日志里一条真实记录，点开卡片能看原始内容。推测出来的东西（比如"这条命令可能改了文件"）会标明是推测。
+- **小狗很活泼**：同一件事每次演法都不一样，闻花时会歪头、打喷嚏，种成了会蹦跳、转圈、撒花瓣，出错了会耷拉耳朵、甩甩毛。闲着时会伸懒腰、到处溜达、看蝴蝶和海鸥、和别的狗打招呼、一起玩。鼠标移到小狗身上，它会看着你；点它会冒爱心，连点三下它会开心得追尾巴。
+- **不会突然冒出来**：花从芽长出来，帮手从小变大，东西都是淡入淡出。
+- **像小游戏一样看**：拖动平移，滚轮缩放，双击拉近；点岛上任何东西都有一句大白话说明。
+- **沉浸模式**：收起说明和记录，只留小狗和对话气泡。
+- **照顾「减少动态效果」**：系统开启时只用约 0.15 秒的淡入淡出。没有 WebGL 时显示文字版的记录和每轮小结。
 
 ### 安装
 
@@ -66,15 +69,16 @@ https://raw.githubusercontent.com/hgognav233-netizen/dsh-puppy-workflow/main/ind
 
 - 只**读**本机的会话日志：不写会话、不上传、不访问外网。
 - 会话列表和回放接口只回应已登录 DSH 的页面（DSH 自己的登录 cookie）；本机其他程序直接访问会被拒绝（401）。
-- three.js 和小岛模型都从插件自己的本地地址加载。
-- 面板里会显示文件夹名、命令摘要、消息片段——截图分享前留意。
+- three.js 和小狗、鲸鱼的模型都从插件自己的本地地址加载。
+- 面板里会显示文件夹名、命令和 AI 写给命令的说明、消息片段——截图分享前留意。
+- 「我看过了」和看过哪些讲解，只记在本机浏览器里。
 
 ### 局限
 
-- 本机软件和云端服务是按 MCP 服务器名字猜的，猜不中的云服务会画成岸边工具棚。
-- 篮子里的枝叶是读进来的份数，不是真实的 token 用量（日志里没有这个数）。
-- 花圃最多同时 4 块、工具棚 1 个、浮标 4 个，按最近使用轮换。
-- 第一次打开要加载约 1.7 MB。
+- 本机软件和云端服务是按 MCP 服务器名字、命令内容猜的，界面上标了「推测」。
+- 岛上的文字目前只有中文。
+- 第一次打开要加载约 2 MB。
+- 小岛视角固定，还不能旋转。
 
 ---
 
@@ -84,32 +88,33 @@ https://raw.githubusercontent.com/hgognav233-netizen/dsh-puppy-workflow/main/ind
 
 People new to AI agents keep asking: *what is it actually doing on my computer?* Logs and shell commands don't help.
 
-Puppy Workbench draws the **live session** as an island:
+Puppy Workbench acts out the **live session** on an island garden:
 
 | On screen | What it means |
 |---|---|
 | The island | Your computer |
-| A puppy | An agent session — the lead is the AI you talk to, helpers are the sub-agents it sends out |
-| The whale | The model. Before every step the puppy looks up and asks the whale; more bubbles = the model really took longer to think |
-| Flower beds (signposts name the folders) | Sniffing = reading a file, planting = writing one |
-| The windmill | Running a shell command; black smoke on failure |
-| Shed on the shore | A local app plugged into the AI (MCP, the Model Context Protocol) |
-| Buoys and the mail boat | Fetching web pages |
-| The little islet and its gulls | Cloud services |
-| The cottage door | You. When the AI needs your approval, a puppy sits at the door holding a flower and a sign: "May I?" |
+| The little greyhound in a coral sweater | The AI itself — the one you talk to. It runs to wherever on your computer it is working |
+| Shiba, corgi, beagle, pom | Helpers (sub-agents) the AI sends out; they go back to the kennel to sleep when done |
+| The whale | The model, on DeepSeek's servers. Before every step the puppy looks up and asks; the whale sends a glowing light to the puppy |
+| Four flower beds (signposts name the folders) | The four most-used folders. Sniffing = reading a file, digging = writing one; each successful write grows a flower |
+| Flower pots | Every other folder, one pot each — nothing hidden |
+| The windmill | Running a command on your computer; it spins fast while it runs |
+| Tool sheds | Local apps plugged into the AI |
+| The pier | Going online |
+| The far islet | Cloud services |
+| The cottage door | You. The puppy runs to the door when it needs your approval or hands you a result |
 | A rainbow from the whale | The AI gave you its final answer |
 
-Reactions follow real results: a wag for a successful read, a hung head and a shake for a failure, a nose-boop when a helper hands its work back. Idle puppies sniff, scratch and chase butterflies — that's just play, and the picture guide says so.
-
-<p align="center"><img src="media/island.png" width="640" alt="The island with sixteen puppies, the whale surfacing"></p>
+What the AI leaves behind lands on the ground: 📄 files it changed, ❗ errors, 🎁 results for you, ✋ things waiting for your approval. Click one to see what it is, then "I've seen it".
 
 ### Highlights
 
-- **Everything is real.** Each animation is one record in the session log; click it to see the raw entry. The only guess — the "flow" lines showing where things came from and went — is labelled as a guess.
-- **Nothing pops.** Flowers grow from sprouts, helpers grow out of a puff of fluff, signs flip to change their words.
-- **Immersive mode.** Toggle "Words" off to fade every label, leaving only the puppies' speech bubbles and the animation.
-- **3D pixel art.** Modelled in Blender, rendered live with three.js, drawn as pixel art. Falls back to a flat 2D island without WebGL.
-- **Respects reduced motion.** Only ~150 ms fades when the OS asks for less motion.
+- **Everything is real.** Each animation is one record in the session log; the card shows the raw entry. Guesses (like "this command may have changed files") are labelled as guesses.
+- **Lively puppies.** The same kind of step plays out differently each time: a puzzled head tilt or a sneeze while sniffing, hops, spins and petals when a flower is planted, droopy ears and a shake-off after an error. Idle puppies stretch, wander about, watch butterflies and gulls, greet and play with each other. Hover a puppy and it looks at you; click it for a heart, click three times and it chases its tail.
+- **Nothing pops.** Flowers grow from sprouts, helpers grow in, everything fades in and out.
+- **Explore it like a little game.** Drag to pan, scroll to zoom, double-click to fly closer; click anything for a plain-language explanation.
+- **Immersive mode.** Hide the explanations and the log; keep only the puppies and their speech bubbles.
+- **Respects reduced motion.** Only ~150 ms fades when the OS asks for less motion. Without WebGL you get a text log and per-round summary.
 
 ### Install
 
@@ -133,22 +138,23 @@ Once installed: a "Puppy" button sits next to the chat input (current session), 
 
 - It only **reads** the local session logs: it writes nothing, uploads nothing, and makes no network requests.
 - The session list and replay endpoints answer only pages signed in to DSH (its own browser-session cookie); other local programs get 401.
-- three.js and the island model load from the plugin's own local route.
-- The panel shows folder names, command summaries and message snippets — mind that before sharing screenshots.
+- three.js and the puppy and whale models load from the plugin's own local route.
+- The panel shows folder names, commands and the AI's own description of them, and message snippets — mind that before sharing screenshots.
+- "I've seen it" and which tips you've read are stored only in your local browser.
 
 ### Limits
 
-- Local vs cloud MCP servers are guessed from the server name; unrecognised cloud services are drawn as a shed on the shore.
-- The twigs in the basket count files read in, not real token usage (the log doesn't record that).
-- At most 4 flower beds, 1 shed and 4 buoys at once, rotated by recent use.
-- First open loads about 1.7 MB.
+- Local apps vs cloud services are guessed from MCP server names and command text, and labelled as guesses.
+- Island text is Chinese only for now.
+- First open loads about 2 MB.
+- The camera angle is fixed; no rotation yet.
 
 ---
 
 ## Credits · 致谢
 
 - [three.js](https://threejs.org) 0.184.0, MIT — `vendor/three/`, unmodified; source and checksums in `vendor/README.md`.
-- Island modelled in Blender for this project.
+- Puppies and whale modelled with Blender scripts for this project.
 
 ## License
 

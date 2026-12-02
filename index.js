@@ -29,17 +29,27 @@ const STATIC_FILES = {
     ],
   },
   'vendor/skeleton-utils-stub.js': {},
-  // these two change between plugin versions under the same name: always revalidate
-  'stage3d.js': { fresh: true },
-  'pixel-look.js': { fresh: true },
-  'assets/island.glb': { type: 'model/gltf-binary', fresh: true },
+  'game/stage.js': { fresh: true },
+  'game/world.js': { fresh: true },
+  'game/ambient.js': { fresh: true },
+  'game/actors.js': { fresh: true },
+  'game/ui.js': { fresh: true },
+  'game/rules.js': { fresh: true },
+  'game/layout.js': { fresh: true },
+  'game/nav.js': { fresh: true },
+  'assets/greyhound.glb': { type: 'model/gltf-binary', fresh: true },
+  'assets/shiba.glb': { type: 'model/gltf-binary', fresh: true },
+  'assets/corgi.glb': { type: 'model/gltf-binary', fresh: true },
+  'assets/beagle.glb': { type: 'model/gltf-binary', fresh: true },
+  'assets/pom.glb': { type: 'model/gltf-binary', fresh: true },
+  'assets/whale.glb': { type: 'model/gltf-binary', fresh: true },
 }
 
 const LOOPBACK = /^(?:localhost|127\.0\.0\.1|\[?::1\]?)$/i
 const EVENT_WINDOW = 1500
 const MAX_SESSIONS = 16
 const MAX_ITEMS = 420
-const MAX_STATIONS = 24
+const MAX_STATIONS = 64
 const MAX_CACHED = 60
 const LIST_LIMIT = 30
 const TITLE_TTL = 15000
@@ -47,7 +57,7 @@ const TITLE_TTL = 15000
 const MAX_FLOWS = 14
 
 const FILE_TOOLS = new Set(['read', 'write', 'edit', 'read_image', 'glob', 'grep', 'list', 'str_replace'])
-const SHELL_TOOLS = new Set(['pwsh', 'bash', 'shell', 'exec_command'])
+const SHELL_TOOLS = new Set(['pwsh', 'bash', 'shell', 'exec_command', 'run_code'])
 const JOB_TOOLS = new Set(['job_output', 'job_kill', 'job_list'])
 const DISPATCH_TOOLS = new Set(['subagent', 'subagent_fork', 'spawn_teammate', 'workflow'])
 const TEAM_TOOLS = new Set(['team_task_create', 'team_task_update', 'team_task_get', 'team_task_list'])
@@ -225,8 +235,14 @@ export function project(session, events) {
     return ms === null ? {} : { think: ms }
   }
 
+  // One event can yield several notes (turn/end closes every open call), so the
+  // id gets a stable suffix after the first: same events, same ids.
+  const used = new Map()
   const add = (seq, time, fields) => {
-    notes.push({ id: session.id + ':' + seq, time, session: session.id, seq, ...fields })
+    const base = session.id + ':' + seq
+    const n = used.get(base) ?? 0
+    used.set(base, n + 1)
+    notes.push({ id: n ? base + ':' + n : base, time, session: session.id, seq, ...fields })
   }
 
   for (const event of events) {
@@ -349,10 +365,10 @@ export function project(session, events) {
         const resource = DISPATCH_TOOLS.has(name)
           ? { key: 'desk', kind: 'desk', name: 'desk', detail: '' }
           : resourceOf(name, args, session.cwd)
-        const target = clip(
-          pick(args, 'file_path', 'path', 'command', 'cmd', 'query', 'queries', 'url', 'description', 'label', 'name', 'skill'),
-          70,
-        )
+        const full = pick(args, 'file_path', 'path', 'command', 'cmd', 'query', 'queries', 'url', 'description', 'label', 'name', 'skill')
+        const target = clip(full, 70)
+        // the file name comes from the unclipped path (a long folder would eat it)
+        const file = FILE_TOOLS.has(name) ? String(pick(args, 'file_path', 'path') || '').split(/[\\/]/).filter(Boolean).pop() ?? '' : ''
         const item = {
           type: 'call.start',
           actor: session.id,
@@ -362,6 +378,8 @@ export function project(session, events) {
           station: resource.key,
           resource,
           target,
+          file: clip(file, 80),
+          about: clip(typeof args.description === 'string' ? args.description : '', 120),
           label: name,
           detail: target,
           ...takeThink(),
@@ -394,6 +412,8 @@ export function project(session, events) {
           action: call.action,
           status,
           target: call.target,
+          about: call.about,
+          file: call.file,
           detail: status === 'failed' ? clip(data.error?.reason ?? textOf(message.content), 200) : '',
         })
         break
@@ -416,6 +436,8 @@ export function project(session, events) {
             action: call.action,
             status: 'stopped',
             target: call.target,
+            about: call.about,
+            file: call.file,
             detail: '',
           })
         }
@@ -650,8 +672,12 @@ export function apply(ctx) {
 
     // Stations come from the whole projection, not from the visible window: a
     // folder the session used earlier keeps its place.
+    // Folders past the cap get no station (the client draws a generic one) but
+    // still count, so "N more folders" stays true.
+    const fileKeys = new Set()
     for (const item of items) {
       if (!item.resource) continue
+      if (item.resource.kind === 'file') fileKeys.add(item.resource.key)
       if (!stations.has(item.resource.key) && stations.size < MAX_STATIONS) {
         stations.set(item.resource.key, {
           id: item.resource.key,
@@ -683,6 +709,7 @@ export function apply(ctx) {
       title: clip(projections[0].title, 60),
       actors,
       stations: [...stations.values()],
+      fileTotal: fileKeys.size,
       items: windowed,
       flows,
       counts: { tasks: openTasks, agents: actors.length, tools: activeTools },

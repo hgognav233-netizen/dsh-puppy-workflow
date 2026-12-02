@@ -40,8 +40,13 @@ window.__ModuleLoader__.load({
         ledgerHint: '每条是真实发生的一步。点一条看原始记录。',
         raw: '原始记录',
         flows: '连线',
-        words: '文字',
-        wordsHint: '关掉画面上的文字标注（木牌、计数、名牌、卡片），只留小狗的对话气泡',
+        words: '沉浸',
+        wordsHint: '只看小岛：收起说明栏和工作记录，岛上的字都淡出，只留小狗的对话气泡。点岛上的东西仍能看说明',
+        immersiveExit: '退出沉浸',
+        nowTag: '现在',
+        failTag: '出错',
+        progressLabel: '进度：{phase}',
+        flatHint: '这台电脑不能显示小岛（没有 WebGL）。右边是 AI 每一步的记录。',
         flowsHint: '连线是推测：一只狗从 A 拿了东西、接着写进 B，就画 A→B。',
         dex: '图鉴',
         dexTitle: '画面里的动作是什么意思',
@@ -63,6 +68,8 @@ window.__ModuleLoader__.load({
         'phase.open': '接单', 'phase.plan': '计划', 'phase.split': '分工', 'phase.work': '干活', 'phase.done': '交付',
         'stat.helpers': '帮手 {n}', 'stat.folders': '文件夹 {n}', 'stat.web': '上网 {n}', 'stat.runs': '命令 {n}',
         'stat.plugs': '连接器 {n}', 'stat.fails': '失败 {n}', 'stat.asks': '等你批准 {n}',
+        'sl.helpers': '帮手', 'sl.folders': '文件夹', 'sl.runs': '命令', 'sl.web': '上网', 'sl.plugs': '连接器',
+        'sl.asks': '等你批准', 'sl.fails': '出错',
         'zone.files': '档案室', 'zone.filesSub': '电脑里的文件夹',
         'zone.apps': '插座墙', 'zone.appsSub': '接到 AI 上的本机软件（MCP）',
         'zone.front': '前台', 'zone.frontSub': '你和 AI 说话的地方',
@@ -166,8 +173,13 @@ window.__ModuleLoader__.load({
         ledgerHint: 'Each line is one real step. Click one to see the raw record.',
         raw: 'Raw record',
         flows: 'Links',
-        words: 'Labels',
-        wordsHint: 'Hide the words on the island (signs, counts, name tags, cards); the dogs’ speech bubbles stay',
+        words: 'Immersive',
+        wordsHint: 'Just the island: hide the story bar and the log, fade every word on the island except the dogs’ speech bubbles. Click anything to read about it',
+        immersiveExit: 'Exit immersive',
+        nowTag: 'Now',
+        failTag: 'Failed',
+        progressLabel: 'Progress: {phase}',
+        flatHint: 'This computer cannot draw the island (no WebGL). The log on the right lists every step.',
         flowsHint: 'Links are inferred: a dog that took something from A and then wrote to B draws A→B.',
         dex: 'Guide',
         dexTitle: 'What the actions mean',
@@ -189,6 +201,8 @@ window.__ModuleLoader__.load({
         'phase.open': 'Request', 'phase.plan': 'Plan', 'phase.split': 'Delegate', 'phase.work': 'Work', 'phase.done': 'Deliver',
         'stat.helpers': 'Helpers {n}', 'stat.folders': 'Folders {n}', 'stat.web': 'Web {n}', 'stat.runs': 'Commands {n}',
         'stat.plugs': 'Connectors {n}', 'stat.fails': 'Failures {n}', 'stat.asks': 'Approvals {n}',
+        'sl.helpers': 'Helpers', 'sl.folders': 'Folders', 'sl.runs': 'Commands', 'sl.web': 'Web', 'sl.plugs': 'Connectors',
+        'sl.asks': 'Approvals', 'sl.fails': 'Failed',
         'zone.files': 'File room', 'zone.filesSub': 'Folders on this computer',
         'zone.apps': 'Socket wall', 'zone.appsSub': 'Local software plugged into the AI (MCP)',
         'zone.front': 'Front desk', 'zone.frontSub': 'Where you talk to the AI',
@@ -2174,7 +2188,8 @@ window.__ModuleLoader__.load({
           if (entry?.write) parts.push(fmt('count.write', { n: entry.write }))
           this.isl.beds[index].count.textContent = parts.join(' · ')
         })
-        const folders = (this.data.stations ?? []).filter((station) => station.kind === 'file').length
+        // fileTotal counts folders past the host's station cap too (older hosts: count the list)
+        const folders = this.data.fileTotal ?? (this.data.stations ?? []).filter((station) => station.kind === 'file').length
         const hidden = folders - this.slots.cab.filter(Boolean).length
         this.isl.moreText.textContent = hidden > 0 ? fmt('otherFolders', { n: hidden }) : ''
         let localBusy = false, cloudBusy = false
@@ -2614,10 +2629,14 @@ window.__ModuleLoader__.load({
       const round = start >= 0 ? items.slice(start) : items
       const reached = new Set()
       if (start >= 0) reached.add('open')
+      // "Helpers" = the helper dogs on the island, so the number matches the
+      // picture: one sent out in an earlier round still sits (or sleeps) there.
+      // The other stats are for this round only.
+      const helpers = (data?.actors ?? []).filter((row) => row.role === 'helper').length
       const stats = { helpers: 0, folders: new Set(), web: 0, runs: 0, plugs: 0, fails: 0, asks: 0 }
       for (const item of round) {
         if (item.type === 'plan') reached.add('plan')
-        if (item.type === 'actor.spawn') { reached.add('split'); stats.helpers++ }
+        if (item.type === 'actor.spawn') reached.add('split')
         if (item.type === 'call.start' && item.action !== 'dispatch') reached.add('work')
         if (item.type === 'task.end' && item.actor === leadId) reached.add('done')
         if (item.type === 'approval.ask') stats.asks++
@@ -2628,59 +2647,107 @@ window.__ModuleLoader__.load({
         if (item.action === 'run') stats.runs++
         if (item.action === 'plug') stats.plugs++
       }
-      return { reached, stats: { ...stats, folders: stats.folders.size }, hasRound: start >= 0 }
+      return { reached, stats: { ...stats, helpers, folders: stats.folders.size }, hasRound: start >= 0 }
     }
 
     // -------------------------------------------------------------- styles
 
     const CSS = `
-.pw { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; color: var(--dsw-alias-label-primary); font: 14px/1.5 "Microsoft YaHei UI", system-ui, sans-serif; }
-.pw * { box-sizing: border-box; }
-.pw [hidden] { display: none !important; }
-.pw button { color: inherit; font: inherit; cursor: pointer; }
-.pw button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 3px; }
-.pw-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
-.pw-identity { min-width: 0; flex: 1; }
-.pw-identity h2 { margin: 0; font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pw-identity span { display: block; font-size: 11px; color: var(--dsw-alias-label-secondary); }
-.pw-chip { font-size: 11px; padding: 2px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; color: var(--dsw-alias-label-secondary); white-space: nowrap; background: transparent; }
-.pw-chip[data-live=true] { color: var(--dsw-alias-state-success-primary); border-color: currentColor; }
-.pw-chip[aria-pressed=true] { background: #ffcf3f; color: #3d3a4f; border-color: #3d3a4f; }
-.pw-close { border: 1px solid var(--dsw-alias-border-l2); background: transparent; border-radius: 8px; padding: 2px 9px; font-size: 12px; }
-.pw-story { padding: 8px 14px; border-bottom: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); display: grid; gap: 4px; }
-.pw-phases { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 11px; }
-.pw-phases li { padding: 0 9px; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-label-secondary) 18%, transparent); color: var(--dsw-alias-label-secondary); }
-.pw-phases li[data-state=done] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 22%, transparent); color: var(--dsw-alias-state-success-primary); }
-.pw-phases li[data-state=now] { background: #ff6b6b; color: #fff; }
-.pw-say { margin: 0; font-size: 15px; font-weight: 650; min-height: 1.5em; overflow-wrap: anywhere; }
-.pw-stats { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--dsw-alias-label-secondary); }
-.pw-stats b { color: var(--dsw-alias-state-error-primary); font-weight: 600; }
-.pw-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 28%); grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
-.pw-world { min-width: 0; min-height: 0; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-.pw-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 11px; color: var(--dsw-alias-label-secondary); }
-.pw-stage-wrap { position: relative; width: 100%; aspect-ratio: 1280 / 800; overflow: hidden; border-radius: 12px; flex: none; background: #4a9f95; }
-.pw-stage { position: absolute; inset: 0; overflow: hidden; }
-.pw-ledger { border-left: 1px solid var(--dsw-alias-border-l1); padding: 9px 12px; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
-.pw-ledger h3 { margin: 0; font-size: 13px; font-weight: 650; }
-.pw-ledger > p { margin: 0 0 6px; font-size: 11px; color: var(--dsw-alias-label-secondary); padding-bottom: 6px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
-.pw-inspect { background: var(--dsw-alias-bg-layer-2); border-radius: 8px; margin-bottom: 8px; padding: 6px 9px; font-size: 12px; overflow-wrap: anywhere; }
-.pw-inspect b { font-size: 13px; }
-.pw-inspect p { margin: 1px 0; color: var(--dsw-alias-label-secondary); }
-.pw-events { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; }
-.pw-events li { border-bottom: 1px solid var(--dsw-alias-border-l1); }
-.pw-note { width: 100%; display: block; text-align: left; border: 0; background: transparent; padding: 5px 2px; font-size: 12px; overflow-wrap: anywhere; }
-.pw-note:hover { background: var(--dsw-alias-bg-layer-2); }
-.pw-note time { color: var(--dsw-alias-label-secondary); margin-right: 5px; font: 600 10px "Courier New", monospace; }
-.pw-who { display: inline-block; font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 5px; color: #fff; margin-right: 5px; }
-.pw-events li[data-status=failed] .pw-note { color: var(--dsw-alias-state-error-primary); }
-.pw-raw { margin: 0 0 6px; padding: 5px 7px; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); font: 11px/1.45 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; }
-.pw-empty { color: var(--dsw-alias-label-secondary); font-size: 12px; padding: 8px 0; }
-.pw-dex { position: absolute; z-index: 5; right: 12px; top: 12px; width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; background: #fffaf2; color: #2c2936; border: 3px solid #3d3a4f; border-radius: 14px; padding: 12px 14px; box-shadow: 0 6px 0 #3d3a4f; }
-.pw-dex h3 { margin: 0 0 6px; font-size: 14px; }
-.pw-dex table { border-collapse: collapse; width: 100%; font-size: 12px; }
-.pw-dex td { padding: 3px 6px; border-bottom: 1px solid #e0d7c8; vertical-align: top; }
-.pw-dex td:last-child { font: 11px Consolas, monospace; color: #6e687c; }
-.pw-dex button { margin-top: 8px; border: 2px solid #3d3a4f; background: #ffcf3f; border-radius: 10px; font-weight: 700; padding: 2px 12px; color: #3d3a4f; }
+.pw, .pw-dialog {
+  --pw-paper:#fbf7ef; --pw-paper-2:#f3ecdf; --pw-ink:#3b3631; --pw-ink-2:#6b6258;
+  --pw-line:rgba(92,72,52,.16); --pw-line-strong:rgba(92,72,52,.18);
+  --pw-terra:#aa594b; --pw-terra-ink:#8c4639; --pw-coral:#e3887a;
+  --pw-moss:#5f7f4c; --pw-moss-soft:#e4ebd9; --pw-moss-ink:#4f6c3e;
+}
+.pw { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; min-width:0; overflow:hidden; background:var(--pw-paper); color:var(--pw-ink); font:14px/1.5 "Microsoft YaHei UI",system-ui,sans-serif; }
+.pw * { box-sizing:border-box; }
+.pw [hidden] { display:none !important; }
+.pw button { color:inherit; font:inherit; cursor:pointer; }
+.pw button:focus-visible { outline:2px solid var(--pw-terra); outline-offset:2px; }
+.pw .pw-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; flex:none; height:36px; box-sizing:border-box; padding:0 12px; border:1px solid var(--pw-line-strong); border-radius:999px; background:var(--pw-paper); color:var(--pw-ink); font-size:12px; font-weight:700; white-space:nowrap; }
+.pw .pw-button:hover { background:var(--pw-paper-2); }
+.pw .pw-close { width:36px; padding:0; }
+.pw .pw-reconnect { color:var(--pw-terra-ink); border-color:var(--pw-terra); }
+.pw-head { display:flex; align-items:center; gap:12px; flex:none; padding:14px 16px 12px 18px; }
+.pw-avatar { display:grid; place-items:center; width:40px; height:40px; flex:none; border-radius:50%; background:var(--pw-paper-2); }
+.pw-name { min-width:0; flex:1; }
+.pw-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; font-weight:700; }
+.pw-sub { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--pw-ink-2); font-size:12px; }
+.pw-live { display:inline-flex; align-items:center; gap:6px; flex:none; padding:3px 9px; border-radius:999px; background:var(--pw-moss-soft); color:var(--pw-moss-ink); font-size:11px; font-weight:700; white-space:nowrap; }
+.pw-live::before, .pw-stat-error::before { content:''; display:block; width:6px; height:6px; flex:none; border-radius:50%; background:var(--pw-moss); }
+.pw-story { flex:none; display:grid; gap:8px; margin:0 12px; padding:12px 14px; border-radius:14px; background:var(--pw-paper-2); }
+.pw-phases { display:flex; align-items:center; gap:8px; list-style:none; margin:0; padding:0; }
+.pw-phase { display:flex; align-items:center; gap:6px; min-width:0; color:var(--pw-ink-2); font-size:12px; white-space:nowrap; }
+.pw-phase:not(:last-child) { flex:1; }
+.pw-phase:not(:last-child)::after { content:''; min-width:4px; height:2px; flex:1; border-radius:2px; background:var(--pw-line-strong); }
+.pw-phase[data-state=done]::after { background:color-mix(in srgb,var(--pw-moss) 55%,transparent); }
+.pw-phase-label { overflow:hidden; text-overflow:ellipsis; }
+.pw-phase-dot { display:grid; place-items:center; box-sizing:border-box; width:18px; height:18px; flex:none; border:1px solid var(--pw-ink-2); border-radius:50%; transition:background-color .16s,border-color .16s,box-shadow .16s; }
+.pw-phase[data-state=done] { color:var(--pw-moss-ink); }
+.pw-phase[data-state=done] .pw-phase-dot { background:var(--pw-moss); border-color:var(--pw-moss); color:white; }
+.pw-phase[data-state=now] { color:var(--pw-ink); font-weight:700; }
+.pw-phase[data-state=now] .pw-phase-dot { background:var(--pw-coral); border-color:var(--pw-coral); box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-coral) 25%,transparent); }
+.pw-now { display:flex; align-items:baseline; gap:8px; min-width:0; font-size:17px; font-weight:700; overflow-wrap:anywhere; }
+.pw-now-tag { flex:none; color:var(--pw-terra-ink); font-size:11px; font-weight:700; }
+.pw-stats { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 13px; margin:0; font-size:12px; }
+.pw-stat { display:flex; align-items:baseline; gap:4px; color:var(--pw-ink-2); white-space:nowrap; }
+.pw-stat dd { margin:0; color:var(--pw-ink); font-weight:700; }
+.pw-stat[data-zero=true] dd { color:inherit; font-weight:400; }
+.pw-stat-error { align-items:center; margin-left:auto; color:var(--pw-terra-ink); }
+.pw-stat-error::before { background:var(--pw-terra); }
+.pw-stat-error dd { color:inherit; }
+.pw-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(230px,28%); flex:1; min-height:0; }
+.pw-layout:not([data-engine=flat]) { display:flex; flex-direction:column; overflow:auto; }
+.pw-world { display:flex; flex-direction:column; min-width:0; min-height:0; gap:6px; padding:10px 12px; overflow:auto; }
+.pw-layout:not([data-engine=flat]) .pw-world { flex:none; overflow:visible; }
+.pw-stage-wrap { position:relative; flex:none; aspect-ratio:1280/800; max-height:min(460px,52vh); overflow:hidden; border-radius:14px; background:#8fd0d6; }
+.pw-stage { position:absolute; inset:0; overflow:hidden; }
+.pw-flat-hint { color:var(--pw-ink-2); font-size:12px; }
+.pw[data-immersive=true] .pw-layout { overflow:hidden; }
+.pw[data-immersive=true] .pw-world { flex:1; padding:0; overflow:hidden; }
+.pw[data-immersive=true] .pw-stage-wrap { flex:1; aspect-ratio:auto; max-height:none; border-radius:0; }
+.pw .pw-exit-immersive { position:absolute; top:14px; left:14px; z-index:12; background:color-mix(in srgb,var(--pw-paper) 86%,transparent); }
+.pw-exit-immersive kbd { border:1px solid var(--pw-line-strong); border-radius:4px; padding:0 4px; background:var(--pw-paper); color:var(--pw-ink-2); font:10px/1.5 ui-monospace,monospace; }
+.pw-progress { position:absolute; z-index:12; bottom:14px; left:50%; transform:translateX(-50%); display:flex; gap:6px; align-items:center; padding:7px 10px; border-radius:999px; background:color-mix(in srgb,var(--pw-paper) 70%,transparent); pointer-events:none; }
+.pw-progress-dot { width:7px; height:7px; border-radius:999px; background:color-mix(in srgb,var(--pw-ink-2) 35%,transparent); transition:width .16s,background-color .16s; }
+.pw-progress-dot[data-state=done] { background:var(--pw-moss); }
+.pw-progress-dot[data-state=now] { width:18px; background:var(--pw-coral); }
+.pw-fade { opacity:1; transition:opacity .16s ease,display .16s allow-discrete; }
+.pw-fade[data-show=false], .pw[data-immersive=true] .pw-hide-immersive { display:none; opacity:0; }
+@starting-style { .pw-fade, .pw[data-immersive=false] .pw-hide-immersive, .pw-fade[data-show=true] { opacity:0; } }
+@keyframes pw-fade-in { from { opacity:0; } to { opacity:1; } }
+.pw-live, .pw-stat, .pw-inspect, .pw-events > li, .pw-message, .pw-fail, .pw-phase-dot svg { animation:pw-fade-in .16s ease both; }
+.pw-round-summary { padding:16px; border:1px solid var(--pw-line); border-radius:14px; background:var(--pw-paper-2); animation:pw-fade-in .16s ease both; }
+.pw-round-summary h3 { margin:0 0 6px; font-size:15px; }
+.pw-round-summary p { margin:0; }
+.pw-ledger { display:flex; flex-direction:column; min-height:0; min-width:0; overflow:hidden; padding:0 12px 12px; border-left:1px solid var(--pw-line); }
+.pw-layout:not([data-engine=flat]) .pw-ledger { flex:none; overflow:visible; border-left:0; }
+.pw-ledger-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; padding:7px 8px; border-bottom:1px solid var(--pw-line); }
+.pw-ledger-head h3 { margin:0; font-size:14px; }
+.pw-ledger-hint { margin:0; color:var(--pw-ink-2); font-size:11px; }
+.pw-message { margin:8px; color:var(--pw-ink-2); font-size:12px; }
+.pw-inspect { margin:8px 0 0; padding:8px 10px; border-radius:10px; background:var(--pw-paper-2); font-size:12px; }
+.pw-inspect p { margin:3px 0 0; overflow-wrap:anywhere; }
+.pw-events { list-style:none; margin:4px 0 0; padding:4px 3px; overflow:auto; }
+.pw-layout:not([data-engine=flat]) .pw-events { overflow:visible; }
+.pw-events > li { border-bottom:1px solid var(--pw-line); }
+.pw-events > li:last-child { border-bottom:0; }
+.pw .pw-note { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; padding:6px 7px; box-sizing:border-box; text-align:left; border:0; border-radius:10px; background:transparent; color:var(--pw-ink); font-size:13px; }
+.pw .pw-note:hover, .pw .pw-note[aria-expanded=true] { background:var(--pw-paper-2); }
+.pw-note time { flex:0 0 38px; color:var(--pw-ink-2); font:11px ui-monospace,monospace; }
+.pw-who { flex:none; max-width:32%; padding:2px 7px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:999px; background:var(--pw-paper-2); background:color-mix(in srgb,var(--pw-who-color) 22%,var(--pw-paper)); color:var(--pw-ink); color:color-mix(in srgb,var(--pw-who-color) var(--pw-who-ink-share,40%),var(--pw-ink)); font-size:11px; font-weight:700; }
+.pw-who[data-lead=true] { background:#f6d3cb; color:#7d3b33; }
+.pw-sentence { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pw-note[aria-expanded=true] .pw-sentence { white-space:normal; overflow-wrap:anywhere; }
+.pw-events [data-status=failed] .pw-sentence { color:var(--pw-terra-ink); }
+.pw-note > svg { flex:none; color:var(--pw-moss-ink); }
+.pw-fail { flex:none; background:var(--pw-terra); color:white; font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px; }
+.pw-raw { margin:4px 0 6px; padding:8px 10px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; border-radius:10px; background:var(--pw-paper-2); color:var(--pw-ink); font:11px/1.55 ui-monospace,monospace; }
+.pw-page .pw-close:not(.pw-button) { border:1px solid var(--dsw-alias-border-l2); border-radius:8px; background:transparent; padding:4px 9px; }
+@media (prefers-reduced-motion: reduce) {
+  .pw-fade, .pw-phase-dot, .pw-progress-dot { transition:none; }
+  .pw-live, .pw-stat, .pw-inspect, .pw-events > li, .pw-message, .pw-fail, .pw-phase-dot svg, .pw-round-summary { animation:none; }
+}
 .pw-page button { color: inherit; font: inherit; cursor: pointer; }
 .pw-page { color: var(--dsw-alias-label-primary); flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px; padding-top: calc(var(--dsh-frame-top-clearance, 0px) + 12px); }
 .pw-page-list { width: 250px; flex: none; display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); overflow: hidden; }
@@ -2694,10 +2761,18 @@ window.__ModuleLoader__.load({
 .pw-page-main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); overflow: hidden; }
 .pw-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-state-success-primary); margin-right: 4px; vertical-align: 1px; }
 @media (max-width: 760px) {
-  .pw-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(160px, 1fr); }
-  .pw-world { overflow: visible; }
-  .pw-ledger { border-left: 0; border-top: 1px solid var(--dsw-alias-border-l1); }
-  .pw-page-list { display: none; }
+  .pw-layout { grid-template-columns:minmax(0,1fr); overflow:auto; }
+  .pw-world { overflow:visible; }
+  .pw-ledger { border-left:0; }
+  .pw-events { overflow:visible; }
+  .pw-page-list { display:none; }
+}
+@media (max-width: 500px) {
+  .pw-head { gap:6px; padding-inline:12px; }
+  .pw .pw-button { padding-inline:8px; }
+  .pw .pw-close { padding:0; }
+  .pw-phases, .pw-phase { gap:4px; }
+  .pw-phase { font-size:11px; }
 }
 
 /* ---- stage: island garden (its own palette, like a picture book) */
@@ -2751,23 +2826,27 @@ window.__ModuleLoader__.load({
 @keyframes pws-flow { to { stroke-dashoffset: -21; } }
 .pws-flow-label { font: 800 15px "Microsoft YaHei UI", sans-serif; fill: #2c3a2e; paint-order: stroke; stroke: #fffdf6; stroke-width: 5px; text-anchor: middle; }
 @media (prefers-reduced-motion: reduce) {
-  .pw-stage *, .pw-stage *::before { animation: none !important; transition: none !important; }
+  .pw-stage .pws-svg *, .pw-stage .pws-svg *::before { animation: none !important; transition: none !important; }
+  .pw-round-summary { animation-duration: .15s; }
 }
 `
 
     // -------------------------------------------------------------- components
 
-    const DEX_COUNT = 23
+    function workbenchIcon(path, size = 16, strokeWidth = 1.6) {
+      return h('svg', { width: size, height: size, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d: path }))
+    }
 
     function HeadIcon() {
+      // the lead: an Italian Greyhound in its coral sweater (v0.7)
       return h('svg', { width: 34, height: 30, viewBox: '0 0 34 30', 'aria-hidden': 'true', style: { flex: 'none' } },
-        h('path', { d: 'M5 13 L8 1 L15 8 Z', fill: '#c47a36' }),
-        h('path', { d: 'M19 8 L26 1 L29 13 Z', fill: '#e0974a' }),
-        h('circle', { cx: 17, cy: 17, r: 12, fill: '#e0974a' }),
-        h('ellipse', { cx: 17, cy: 22, rx: 7.5, ry: 5.5, fill: '#f6ead6' }),
-        h('circle', { cx: 12, cy: 15, r: 1.6, fill: '#2d2625' }),
-        h('circle', { cx: 22, cy: 15, r: 1.6, fill: '#2d2625' }),
-        h('ellipse', { cx: 17, cy: 19.5, rx: 2.2, ry: 1.6, fill: '#2d2625' }))
+        h('path', { d: 'M9 29 C9 22 11 19 15 18 L21 18 C25 19 27 22 27 29 Z', fill: '#e3887a' }),
+        h('path', { d: 'M14 19 L15 12 L20 12 L21 19 Z', fill: '#d9b48a' }),
+        h('path', { d: 'M12 9 C12 5 15 3 18 3 C22 3 24 6 23 9 L30 12 C31 13 30 14 29 14 L22 14 C19 15 14 14 12 12 Z', fill: '#d9b48a' }),
+        h('path', { d: 'M13 6 L9 2 L12 9 Z', fill: '#b98e66' }),
+        h('circle', { cx: 18.5, cy: 8, r: 1.4, fill: '#2a2523' }),
+        h('circle', { cx: 29.3, cy: 12.6, r: 1, fill: '#2a2523' }),
+        h('path', { d: 'M13 18.5 C16 20 20 20 23 18.5', stroke: '#c9746a', strokeWidth: 1.4, fill: 'none' }))
     }
 
     const PANEL_TOP = 'max(48px, var(--dsh-frame-top-clearance, 0px))'
@@ -2784,10 +2863,10 @@ window.__ModuleLoader__.load({
       return date.toLocaleDateString(undefined, { month: '2-digit', day: '2-digit' }) + ' ' + clock
     }
 
-    // ------------------------------------------------------- 3D stage (v0.4)
-    // The island as a real 3D model (stage3d.js + assets/island.glb, three.js).
-    // Loaded the first time a workbench opens; the drawn island above stays as
-    // the fallback when WebGL or the files are not available.
+    // ------------------------------------------------------- game island (v0.7)
+    // The island as a small 3D game (game/stage.js, three.js), loaded the first
+    // time a workbench opens. Without WebGL there is no island: the workbench
+    // shows the step list and the latest round's summary as text (spec §9.6).
     let stage3d = null        // null: not tried yet · false: unavailable · { Stage3D, assets }
     let stage3dLoading = null
     function load3D() {
@@ -2795,20 +2874,84 @@ window.__ModuleLoader__.load({
       if (!stage3dLoading) {
         const base = '/puppy-workflow/'
         const work = (async () => {
-          const mod = await import(base + 'stage3d.js')
+          const mod = await import(base + 'game/stage.js')
           if (!mod.webglAvailable()) throw new Error('WebGL 2 is not available')
           const assets = await mod.loadAssets(base)
-          return { Stage3D: mod.createStage3D({ Stage, planAt, P, C, svgEl }), assets }
+          return { Stage3D: mod.createGameStage({ plainOf, fmt, rawOf, clipText }), assets }
         })()
         const timeout = new Promise((resolve, reject) => setTimeout(() => reject(new Error('timed out')), 20000))
         stage3dLoading = Promise.race([work, timeout]).then(
           (ready) => (stage3d = ready),
           (error) => {
-            console.warn('[puppy-workflow] 3D island unavailable, drawing the flat one:', error)
+            console.warn('[puppy-workflow] island unavailable:', error)
             return (stage3d = false)
           })
       }
       return stage3dLoading
+    }
+
+    /** Context for plain sentences when there is no island (list-only mode). */
+    function listContext(data) {
+      const rows = new Map((data?.actors ?? []).map((row) => [row.id, row]))
+      const stations = new Map((data?.stations ?? []).map((s) => [s.id, s]))
+      const who = (id) => {
+        const row = rows.get(id)
+        if (!row) return fmt('helper')
+        return row.role === 'lead' ? fmt('lead') : clipText(row.name, 10) || fmt('helper')
+      }
+      return {
+        who,
+        whoByName: (name) => {
+          for (const row of rows.values()) if (row.id === name || row.name === name) return who(row.id)
+          return clipText(name, 16) || fmt('helper')
+        },
+        station: (id) => stations.get(id),
+        isLead: (id) => rows.get(id)?.role === 'lead',
+      }
+    }
+
+    function FlatRoundSummary({ data }) {
+      const [rules, setRules] = useState(null)
+      const [failed, setFailed] = useState(false)
+      useEffect(() => {
+        let live = true
+        import('/puppy-workflow/game/rules.js').then(
+          (mod) => { if (live) setRules(mod) },
+          (error) => {
+            if (!live) return
+            console.warn('[puppy-workflow] round summary unavailable:', error)
+            setFailed(true)
+          })
+        return () => { live = false }
+      }, [])
+      if (failed) return h('p', { className: 'pw-message' }, '无法载入本轮小结。')
+      if (!rules || !data) return null
+      const round = rules.roundsOf(data.items ?? [], rules.leadOf(data)).at(-1)
+      if (!round) return null
+
+      const summary = rules.summaryOf(round)
+      const files = new Map()
+      for (const file of summary.files) {
+        const key = JSON.stringify([file.station, file.file])
+        files.set(key, { ...file, count: (files.get(key)?.count ?? 0) + 1 })
+      }
+      const stations = new Map((data.stations ?? []).map((s) => [s.id, s.name]))
+      const maybeFiles = new Set(summary.maybeFiles.map(({ item }) => item))
+      const section = (title, rows) => h(React.Fragment, null,
+        h('h4', null, title),
+        rows.length ? h('ul', null, rows) : h('p', null, '没有'))
+      return h('section', { className: 'pw-round-summary', 'aria-label': '最近一轮小结' },
+        h('h3', null, '最近一轮小结'),
+        section('改了这些文件（确定）', [...files].map(([key, file]) =>
+          h('li', { key }, file.file, ' ×', file.count, stations.has(file.station) ? ' · ' + stations.get(file.station) : ''))),
+        section('跑了这些命令', summary.commands.map((c) =>
+          h('li', { key: c.item.id }, rules.explainCommand(c.command, c.about).text,
+            c.status === 'failed' ? '（失败）' : '', maybeFiles.has(c.item) ? '（可能改了文件）' : '',
+            c.command ? h('div', null, h('code', null, c.command)) : null))),
+        section('出错', summary.errors.map((e) => h('li', { key: e.item.id }, e.text))),
+        section('用到的软件', summary.apps.map((app) => h('li', { key: app }, app))),
+        section('上网', summary.web.map((site) => h('li', { key: site }, site))),
+        h('small', null, '只有 AI 直接写的文件能确定；通过命令改的只能推测。'))
     }
 
     function Workbench({ root, onClose }) {
@@ -2818,7 +2961,6 @@ window.__ModuleLoader__.load({
       const [noteId, setNoteId] = useState(null)
       const [flowsOn, setFlowsOn] = useState(false)
       const [wordsOn, setWordsOn] = useState(() => { try { return localStorage.getItem('puppy-workflow.words') !== 'off' } catch { return true } })
-      const [dexOpen, setDexOpen] = useState(false)
       const [story, setStory] = useState('')
       const [captions, setCaptions] = useState({})
       const wrapRef = useRef(null)
@@ -2848,13 +2990,15 @@ window.__ModuleLoader__.load({
           try {
             scene = new stage3d.Stage3D(stageRef.current, hooks, stage3d.assets)
           } catch (error) {
-            console.warn('[puppy-workflow] 3D island failed to start, drawing the flat one:', error)
+            console.warn('[puppy-workflow] island failed to start:', error)
             stage3d = false
             setEngine('flat')
             return undefined
           }
         } else {
-          scene = new Stage(stageRef.current, hooks)
+          // no WebGL: no island, the list and the round summary carry everything
+          sceneRef.current = null
+          return undefined
         }
         sceneRef.current = scene
         const now = latest.current
@@ -2877,85 +3021,84 @@ window.__ModuleLoader__.load({
         try { localStorage.setItem('puppy-workflow.words', wordsOn ? 'on' : 'off') } catch {}
       }, [wordsOn])
       useEffect(() => { sceneRef.current?.select(selected) }, [selected])
+      useEffect(() => {
+        if (wordsOn) return undefined
+        // in immersive mode Esc only leaves immersive: caught first (capture) so the
+        // overlay's own Esc-to-close does not also fire
+        const onKey = (event) => {
+          if (event.key !== 'Escape') return
+          event.stopImmediatePropagation()
+          event.preventDefault()
+          setWordsOn(true)
+        }
+        window.addEventListener('keydown', onKey, true)
+        return () => window.removeEventListener('keydown', onKey, true)
+      }, [wordsOn])
 
       const actors = data?.actors ?? []
       const items = data?.items ?? []
       const scene = sceneRef.current
-      const ctx = scene && data ? scene.context() : null
+      const ctx = data ? (scene ? scene.context() : listContext(data)) : null
       const colorOf = (id) => WHO_COLORS[Math.max(0, actors.findIndex((row) => row.id === id)) % WHO_COLORS.length]
       const round = roundOf(data)
-      const lastSay = story || (ctx && items.length ? plainOf(items[items.length - 1], ctx) : '')
-      const ledger = items.slice(-60).reverse()
+      // the "现在" tag already says "now": drop the stage's own "正在：" prefix
+      const lastSay = (story || (ctx && items.length ? plainOf(items[items.length - 1], ctx) : '')).replace(/^正在[：:]\s*/, '')
+      // One row per tool call: once a call has ended, its start row is dropped
+      // (the end row says the same with the result); a running call keeps its start row.
+      const ended = new Set(items.filter((item) => item.type === 'call.end').map((item) => item.session + ':' + item.call))
+      const ledger = items.filter((item) => item.type !== 'call.start' || !ended.has(item.session + ':' + item.call)).slice(-60).reverse()
       const inspect = selected ? actors.find((row) => row.id === selected) : null
       const dog = inspect ? scene?.dogs.get(inspect.id) : null
       const phases = ['open', 'plan', 'split', 'work', 'done']
       const nowPhase = [...phases].reverse().find((phase) => round.reached.has(phase))
       const stats = round.stats
+      const immersive = !wordsOn && engine !== 'flat'
 
+      const phaseStates = phases.map((phase) => !round.hasRound ? 'future' : phase === nowPhase ? 'now' : round.reached.has(phase) ? 'done' : 'future')
+      const showProgress = immersive && round.hasRound
+      const live = actors.some((row) => row.state === 'working')
+      const statKeys = ['helpers', 'folders', 'runs', 'web', 'plugs']
+      if (stats.asks > 0) statKeys.push('asks')
+      if (stats.fails > 0) statKeys.push('fails')
+      const checkIcon = 'M3 8.5l3.2 3.2L13 4.5'
       return h(
         'div',
-        { className: 'pw' },
+        { className: 'pw', 'data-immersive': String(immersive) },
         h('style', null, CSS),
-        h(
-          'div',
-          { className: 'pw-head' },
-          h(HeadIcon),
-          h('div', { className: 'pw-identity' },
-            h('h2', null, data?.title || t('title')),
-            h('span', null, data ? t('subtitle') : t('loading'))),
-          actors.some((row) => row.state === 'working')
-            ? h('span', { className: 'pw-chip', 'data-live': 'true' }, t('live'))
-            : null,
-          error && data
-            ? h('button', { type: 'button', className: 'pw-chip', onClick: retry, title: t('retry') }, t('reconnect'))
-            : null,
-          onClose ? h('button', { type: 'button', className: 'pw-close', onClick: onClose }, t('close')) : null,
-        ),
-        h(
-          'div',
-          { className: 'pw-story', 'aria-live': 'polite' },
-          h('ol', { className: 'pw-phases', 'aria-label': 'phases' }, phases.map((phase) =>
-            h('li', {
-              key: phase,
-              'data-state': !round.hasRound ? '' : phase === nowPhase ? 'now' : round.reached.has(phase) ? 'done' : '',
-            }, t('phase.' + phase)))),
-          h('p', { className: 'pw-say' }, lastSay || (data ? t('empty') : t('loading'))),
-          h('div', { className: 'pw-stats' },
-            h('span', null, t('stat.helpers', { n: stats.helpers })),
-            h('span', null, t('stat.folders', { n: stats.folders })),
-            h('span', null, t('stat.web', { n: stats.web })),
-            h('span', null, t('stat.runs', { n: stats.runs })),
-            h('span', null, t('stat.plugs', { n: stats.plugs })),
-            stats.asks ? h('span', null, t('stat.asks', { n: stats.asks })) : null,
-            stats.fails ? h('b', null, t('stat.fails', { n: stats.fails })) : null),
-        ),
-        h(
-          'div',
-          { className: 'pw-layout' },
-          h(
-            'section',
-            { className: 'pw-world', 'aria-label': t('panel'), style: { position: 'relative' } },
-            h('div', { className: 'pw-tools' },
-              h('button', { type: 'button', className: 'pw-chip', 'aria-pressed': wordsOn, onClick: () => setWordsOn((on) => !on), title: t('wordsHint') }, t('words')),
-              h('button', { type: 'button', className: 'pw-chip', 'aria-pressed': flowsOn, onClick: () => setFlowsOn((on) => !on), title: t('flowsHint') }, t('flows')),
-              h('button', { type: 'button', className: 'pw-chip', 'aria-pressed': dexOpen, onClick: () => setDexOpen((on) => !on) }, t('dex')),
-              flowsOn ? h('span', null, t('flowsHint')) : null),
-            h('div', { className: 'pw-stage-wrap', ref: wrapRef }, h('div', { className: 'pw-stage', ref: stageRef })),
-            dexOpen
-              ? h('div', { className: 'pw-dex', role: 'dialog', 'aria-label': t('dexTitle') },
-                  h('h3', null, t('dexTitle')),
-                  h('table', null, h('tbody', null, Array.from({ length: DEX_COUNT }, (_, index) => {
-                    const cells = String(t('dex.' + (index + 1))).split('|')
-                    return h('tr', { key: index }, cells.map((cell, at) => h('td', { key: at }, cell)))
-                  }))),
-                  h('button', { type: 'button', onClick: () => setDexOpen(false) }, t('dexClose')))
-              : null,
-          ),
-          h(
-            'aside',
-            { className: 'pw-ledger', 'aria-label': t('ledger') },
-            h('h3', null, t('ledger')),
-            h('p', null, t('ledgerHint')),
+        h('header', { className: 'pw-head' },
+          h('div', { className: 'pw-avatar' }, h(HeadIcon)),
+          h('div', { className: 'pw-name' },
+            h('div', { className: 'pw-title' }, data?.title || t('title')),
+            h('div', { className: 'pw-sub' }, data ? t('subtitle') : t('loading'))),
+          h('span', { className: 'pw-live pw-fade', 'data-show': live }, t('live')),
+          h('button', { type: 'button', className: 'pw-button pw-reconnect pw-fade', 'data-show': !!(error && data), disabled: !(error && data), onClick: retry, title: t('retry') }, t('reconnect')),
+          engine !== 'flat' ? h('button', { type: 'button', className: 'pw-button pw-fade pw-hide-immersive', disabled: immersive, onClick: () => setWordsOn(false) },
+            workbenchIcon('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10'), t('words')) : null,
+          onClose ? h('button', { type: 'button', className: 'pw-button pw-close', onClick: onClose, 'aria-label': t('close') }, workbenchIcon('M4 4l8 8M12 4l-8 8')) : null),
+        h('section', { className: 'pw-story pw-fade pw-hide-immersive', 'aria-hidden': immersive },
+          h('ol', { className: 'pw-phases', 'aria-label': t('progressLabel', { phase: nowPhase ? t('phase.' + nowPhase) : t('idle') }) },
+            phases.map((phase, index) => h('li', { key: phase, className: 'pw-phase', 'data-state': phaseStates[index], 'aria-current': phaseStates[index] === 'now' ? 'step' : undefined },
+              h('span', { className: 'pw-phase-dot', 'aria-hidden': true }, phaseStates[index] === 'done' ? workbenchIcon(checkIcon, 12, 2) : null),
+              h('span', { className: 'pw-phase-label' }, t('phase.' + phase))))),
+          h('div', { className: 'pw-now' },
+            h('span', { className: 'pw-now-tag' }, t('nowTag')),
+            h('span', null, lastSay || (data ? t('empty') : t('loading')))),
+          h('dl', { className: 'pw-stats' }, statKeys.map((key) =>
+            h('div', { key, className: key === 'fails' ? 'pw-stat pw-stat-error' : 'pw-stat', 'data-zero': stats[key] === 0 },
+              h('dt', null, t('sl.' + key)), h('dd', null, stats[key]))))),
+        h('div', { className: 'pw-layout', 'data-engine': engine },
+          h('section', { className: 'pw-world', 'aria-label': t('panel'), style: { position: 'relative' } },
+            engine === 'flat' ? h('div', { className: 'pw-tools' }, h('span', { className: 'pw-message' }, t('flatHint'))) : null,
+            engine !== 'flat' ? h('div', { className: 'pw-stage-wrap', ref: wrapRef },
+              h('div', { className: 'pw-stage', ref: stageRef }),
+              engine !== 'flat' ? h('button', { type: 'button', className: 'pw-button pw-exit-immersive pw-fade', 'data-show': immersive, disabled: !immersive, 'aria-hidden': !immersive, onClick: () => setWordsOn(true) },
+                workbenchIcon('M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5', 14), t('immersiveExit'), h('kbd', null, 'Esc')) : null,
+              engine !== 'flat' ? h('div', { className: 'pw-progress pw-fade', 'data-show': showProgress, 'aria-hidden': !showProgress, role: 'img', 'aria-label': t('progressLabel', { phase: nowPhase ? t('phase.' + nowPhase) : t('idle') }) },
+                phases.map((phase, index) => h('span', { key: phase, className: 'pw-progress-dot', 'data-state': phaseStates[index] }))) : null,
+              ) : null,
+            engine === 'flat' ? h(FlatRoundSummary, { data }) : null),
+          h('section', { className: 'pw-ledger pw-fade pw-hide-immersive', 'aria-hidden': immersive },
+            h('div', { className: 'pw-ledger-head' }, h('h3', null, t('ledger')), h('p', { className: 'pw-ledger-hint' }, t('ledgerHint'))),
             inspect
               ? h('div', { className: 'pw-inspect', 'aria-live': 'polite' },
                   h('b', null, ctx ? ctx.who(inspect.id) : ''),
@@ -2965,37 +3108,22 @@ window.__ModuleLoader__.load({
                   dog ? h('p', null, t('packLabel', { n: dog.reads })) : null,
                   dog ? h('p', null, t('toolsLabel', { n: dog.tools })) : null)
               : null,
-            error && !data
-              ? h('div', { className: 'pw-empty' },
-                  t('failed'),
-                  h('button', { type: 'button', className: 'pw-close', onClick: retry, style: { marginLeft: 8 } }, t('retry')))
-              : null,
-            !data && !error ? h('div', { className: 'pw-empty' }, t('loading')) : null,
-            data && !ledger.length ? h('div', { className: 'pw-empty' }, t('empty')) : null,
-            h('ol', { className: 'pw-events' }, ctx ? ledger.map((item) =>
-              h(
-                'li',
-                { key: item.id, 'data-status': item.status },
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'pw-note',
-                    'aria-expanded': noteId === item.id,
-                    onClick: () => {
-                      setNoteId((prev) => (prev === item.id ? null : item.id))
-                      scene?.flash(item)
-                    },
-                  },
+            error && !data ? h('div', { className: 'pw-message' }, t('failed'), ' ', h('button', { type: 'button', className: 'pw-button pw-reconnect', disabled: immersive, onClick: retry }, t('retry'))) : null,
+            !data && !error ? h('p', { className: 'pw-message' }, t('loading')) : null,
+            data && !ledger.length ? h('p', { className: 'pw-message' }, t('empty')) : null,
+            h('ol', { className: 'pw-events' }, ctx ? ledger.map((item) => {
+              const selected = noteId === item.id
+              const lead = actors.some((row) => row.id === item.actor && row.role === 'lead')
+              const color = colorOf(item.actor)
+              return h('li', { key: item.id },
+                h('button', { type: 'button', className: 'pw-note', 'aria-expanded': selected, 'data-status': item.status, disabled: immersive, onClick: () => { setNoteId((prev) => (prev === item.id ? null : item.id)); scene?.flash(item) } },
                   h('time', { dateTime: new Date(item.time).toISOString() }, timeText(item.time)),
-                  item.actor ? h('span', { className: 'pw-who', style: { background: colorOf(item.actor) } }, ctx.who(item.actor)) : null,
-                  plainOf(item, ctx),
-                ),
-                noteId === item.id ? h('pre', { className: 'pw-raw', 'aria-label': t('raw') }, rawOf(item)) : null,
-              )) : null),
-          ),
-        ),
-      )
+                  h('span', { className: 'pw-who', 'data-lead': lead, style: { '--pw-who-color': color, '--pw-who-ink-share': color === WHO_COLORS[1] ? '65%' : undefined } }, ctx.who(item.actor)),
+                  // the row draws its own check icon, so drop the text's trailing ✓
+                  h('span', { className: 'pw-sentence' }, plainOf(item, ctx).replace(/\s*✓$/, '')),
+                  item.status === 'ok' ? workbenchIcon(checkIcon, 13, 1.8) : item.status === 'failed' ? h('span', { className: 'pw-fail' }, t('failTag')) : null),
+                h('pre', { className: 'pw-raw pw-fade', 'data-show': selected, 'aria-hidden': !selected }, rawOf(item)))
+            }) : null))))
     }
 
     // Overlay state shared by the composer button and the overlay slot.
