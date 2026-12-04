@@ -49,12 +49,12 @@
       },
       "versions": [
         {
-          "version": "0.7.0",
-          "publishTimestamp": 1796175757,
+          "version": "0.7.1",
+          "publishTimestamp": 1796423496,
           "source": {
             "type": "git",
             "url": "https://github.com/hgognav233-netizen/dsh-puppy-workflow",
-            "commit": "9a165188e2e43f37d107b5bc5148fafd672e15a5"
+            "commit": "012eb0f84c4663f3657c876508720ec6663da3f1"
           }
         }
       ]
