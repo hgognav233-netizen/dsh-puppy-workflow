@@ -1,10 +1,15 @@
 {
   "name": "puppy-workflow",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "description": "A beginner view of the running Harness session: a small real-time 3D island garden (three.js, Blender-script models) where puppies act out every real tool call, with varied, playful reactions, and a whale stands for the model.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hgognav233-netizen/dsh-puppy-workflow"
+  },
+  "homepage": "https://github.com/hgognav233-netizen/dsh-puppy-workflow",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

@@ -228,6 +228,12 @@ function dogMotion(THREE, fx, rig, { head, neck, tail = [], ears = [], eyes = []
   let twitchIn = nextTwitch(), twitchEar = Math.floor(Math.random() * ears.length)
   const blinkShape = [0.25, 0.9, 0.65, 0.9, 1, 0]
   const phase = Math.random() * TURN
+  // Sleeping curl: the torso is one rigid bone, so the dog reads as curled up by
+  // turning neck and head back along one flank and wrapping the tail round to
+  // the same side. Each dog has its own side and depth; it eases in and out.
+  const curlSide = Math.random() < 0.5 ? -1 : 1
+  const curlDepth = 0.8 + Math.random() * 0.35
+  let curl = 0
 
   return {
     api: {
@@ -293,8 +299,13 @@ function dogMotion(THREE, fx, rig, { head, neck, tail = [], ears = [], eyes = []
 
       const asleep = pose === 'sleep'
       const ambient = !reduced && !asleep
+      curl += ((asleep ? curlDepth : 0) - curl) * (reduced ? 1 : 1 - Math.exp(-dt * 2.5))
+      if (!asleep && curl < 1e-3) curl = 0
       // Keep the continuous breathing pulse below the finite gesture transform.
-      rig.scale.y = ambient ? 1 + 0.012 * Math.sin(age * TURN * 0.35 + phase) : 1
+      // Asleep: slower, deeper breaths.
+      rig.scale.y = reduced ? 1
+        : asleep ? 1 + 0.03 * Math.sin(age * TURN * 0.22 + phase)
+          : 1 + 0.012 * Math.sin(age * TURN * 0.35 + phase)
       let blink = asleep ? 0.9 : frame.blink
       let twitch = 0
       if (ambient && eyes.length) {
@@ -326,11 +337,14 @@ function dogMotion(THREE, fx, rig, { head, neck, tail = [], ears = [], eyes = []
       wagLeft = Math.max(0, wagLeft - dt)
       wagAmount = reduced ? 0 : Math.min(1, wagLeft / 0.12, wagAmount + dt / 0.1)
       const wag = Math.sin(age * TURN * 5 + phase) * Math.max(wagAmount, frame.wag)
-      rotateTail.forEach((apply, i) => apply(0, wag * 0.42 / (i + 1), wag * 0.12))
+      const tailCurl = -curlSide * curl * 1.1
+      rotateTail.forEach((apply, i) => apply(0, wag * 0.42 / (i + 1) + (i ? 0 : tailCurl), wag * 0.12))
       updateLook(dt, reduced)
       const neckShare = neck ? 0.22 : 0
-      rotateNeck(lookPitch * neckShare, lookYaw * neckShare, 0)
-      rotateHead(frame.headPitch + lookPitch * (1 - neckShare), frame.headYaw + lookYaw * (1 - neckShare), frame.headRoll)
+      const curlYaw = curlSide * curl
+      rotateNeck(lookPitch * neckShare, lookYaw * neckShare + curlYaw * (neck ? 0.75 : 0), 0)
+      rotateHead(frame.headPitch + lookPitch * (1 - neckShare), frame.headYaw + lookYaw * (1 - neckShare) + curlYaw * (neck ? 0.55 : 1),
+        frame.headRoll + curlSide * curl * 0.35)
       rotateEars.forEach((apply, i) => {
         const spread = frame.earSpread + (i === twitchEar ? twitch : 0)
         apply(frame.earPitch, 0, frame.earRoll + (i === 0 ? 1 : -1) * spread)

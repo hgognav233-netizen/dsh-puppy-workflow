@@ -887,15 +887,53 @@ export function createGameStage({ plainOf, fmt, rawOf, clipText }) {
       const at = rec.dog.root.position
       rec.dog.root.rotation.y = Math.atan2(p.x - at.x, p.z - at.z)
     }
+    /**
+     * Where this dog naps: a loose, uneven cluster in front of the kennel door,
+     * not a grid (user 2026-12-02: "整齐地趴着很怪"). Spots spiral outwards with
+     * jitter, keep a body's length from other sleepers, stay on walkable ground,
+     * and each dog lies its own way round. Seeded by the dog's id, so a reload
+     * puts everyone back where they were. Freed again when the dog wakes.
+     */
+    sleepSpotFor(rec) {
+      if (rec.sleepSpot) return rec.sleepSpot
+      let seed = 0
+      for (const ch of String(rec.id)) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0
+      const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32)
+      const length = rec.dog.size.length
+      const others = [...this.dogs.values()].filter((r) => r !== rec && r.sleepSpot).map((r) => r.sleepSpot)
+      const K = ZONES.kennel, door = { x: K.x + 0.2, z: K.z + 1.0 }
+      const turn = rand() * TURN
+      for (let i = 0; i < 60; i++) {
+        const a = turn + i * 2.39996, r = 0.35 + 0.5 * Math.sqrt(i) + rand() * 0.3
+        const p = { x: door.x + Math.sin(a) * r * 1.3, z: door.z + Math.abs(Math.cos(a)) * r * 0.9 + rand() * 0.2 }
+        if (p.z < K.z + 0.8 || !canStand(p)) continue
+        if (others.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < (o.length + length) * 0.42 + 0.12)) continue
+        return (rec.sleepSpot = { ...p, length, heading: rand() * TURN })
+      }
+      // crowded: just off to the side, still not in a row
+      return (rec.sleepSpot = { x: door.x + (rand() - 0.5) * 4, z: door.z + 1.5 + rand() * 1.5, length, heading: rand() * TURN })
+    }
     layDown(rec, instant) {
       rec.asleep = true
       rec.goingToSleep = false
       rec.nextSleepAt = this.now + 10000 + Math.random() * 6000
-      const k = [...this.dogs.values()].filter((r) => r.asleep).length - 1
-      const spot = { x: SPOTS.kennel.x - 1.2 + (k % 4) * 0.9, z: SPOTS.kennel.z + 1.4 + Math.floor(k / 4) * 1.0 }
-      if (instant) rec.dog.root.position.set(spot.x, 0, spot.z)
+      const spot = this.sleepSpotFor(rec)
+      const root = rec.dog.root
+      if (instant || this.reduced) {
+        root.position.set(spot.x, 0, spot.z)
+        root.rotation.y = spot.heading
+      } else {
+        // settle in: turn round into its own sleeping direction
+        const from = root.rotation.y
+        const delta = Math.atan2(Math.sin(spot.heading - from), Math.cos(spot.heading - from))
+        this.tween(500, (p) => { if (rec.asleep) root.rotation.y = from + delta * p * (2 - p) })
+      }
       rec.dog.play('sleep')
       return spot
+    }
+    wake(rec) {
+      rec.asleep = false
+      rec.sleepSpot = null
     }
 
     enqueue(rec, step) {
@@ -1150,8 +1188,7 @@ export function createGameStage({ plainOf, fmt, rawOf, clipText }) {
       const ctx = this.context()
       const dog = rec.dog
       if (step.sleep) {
-        const spot = this.layDown(rec, false)
-        rec.asleep = false
+        const spot = this.sleepSpotFor(rec)
         await this.walk(rec, spot, rush)
         if (!this.alive) return
         this.layDown(rec, false)
@@ -1167,7 +1204,7 @@ export function createGameStage({ plainOf, fmt, rawOf, clipText }) {
       this.hooks.onCaption(rec.id, story)
       this.storyNow = story
       this.updateStory()
-      if (rec.asleep && main.type !== 'actor.spawn') { rec.asleep = false; dog.play('idle') }
+      if (rec.asleep && main.type !== 'actor.spawn') { this.wake(rec); dog.play('idle') }
 
       // the whale advises before every real step (the model decides it)
       const advised = main.type === 'call.start' || main.type === 'task.end' || main.type === 'plan' || main.type === 'approval.ask'

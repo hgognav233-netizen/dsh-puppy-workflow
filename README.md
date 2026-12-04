@@ -1,4 +1,5 @@
-<p align="center"><img src="media/island.png" width="826" alt="A small 3D island garden where puppies act out what the AI is doing"></p>
+<p align="center"><img src="media/busy.gif" width="770" alt="小狗们在小岛上各忙各的：上网找资料、改文件、跑命令、出错再修好，领队来门口请你批准、交付结果，干完活的帮手回狗窝睡觉"></p>
+<p align="center"><sub>演示：领队把"做个面包店网站"分给四个帮手，各忙各的（演示用的会话是编出来的，2 倍速）<br>Demo: the lead splits "build a bakery website" among four helpers (made-up session, 2× speed)</sub></p>
 
 <h1 align="center">小狗工作台 · Puppy Workbench</h1>
 
@@ -36,12 +37,12 @@ A DSH plugin that turns every real step your AI agent takes into a little island
 
 AI 留下的东西会掉在地上：📄 改过的文件、❗ 出的错、🎁 交给你的结果、✋ 等你同意的事。点一下就能看是什么，看完点「我看过了」。
 
-<p align="center"><img src="media/puppies.png" width="640" alt="小屋门口的领队小灵缇和狗窝边睡觉的帮手们"></p>
+<p align="center"><img src="media/puppies.png" width="640" alt="干完活的帮手们在狗窝边各自蜷着睡觉"></p>
 
 ### 特点
 
 - **全是真的**：每个动作都对应会话日志里一条真实记录，点开卡片能看原始内容。推测出来的东西（比如"这条命令可能改了文件"）会标明是推测。
-- **小狗很活泼**：同一件事每次演法都不一样，闻花时会歪头、打喷嚏，种成了会蹦跳、转圈、撒花瓣，出错了会耷拉耳朵、甩甩毛。闲着时会伸懒腰、到处溜达、看蝴蝶和海鸥、和别的狗打招呼、一起玩。鼠标移到小狗身上，它会看着你；点它会冒爱心，连点三下它会开心得追尾巴。
+- **小狗很活泼**：同一件事每次演法都不一样，闻花时会歪头、打喷嚏，种成了会蹦跳、转圈、撒花瓣，出错了会耷拉耳朵、甩甩毛。闲着时会伸懒腰、到处溜达、看蝴蝶和海鸥、和别的狗打招呼、一起玩。干完活的帮手回狗窝边随意找个地方，各自扭头蜷着睡，慢慢地一呼一吸。鼠标移到小狗身上，它会看着你；点它会冒爱心，连点三下它会开心得追尾巴。
 - **不会突然冒出来**：花从芽长出来，帮手从小变大，东西都是淡入淡出。
 - **像小游戏一样看**：拖动平移，滚轮缩放，双击拉近；点岛上任何东西都有一句大白话说明。
 - **沉浸模式**：收起说明和记录，只留小狗和对话气泡。
@@ -110,7 +111,7 @@ What the AI leaves behind lands on the ground: 📄 files it changed, ❗ errors
 ### Highlights
 
 - **Everything is real.** Each animation is one record in the session log; the card shows the raw entry. Guesses (like "this command may have changed files") are labelled as guesses.
-- **Lively puppies.** The same kind of step plays out differently each time: a puzzled head tilt or a sneeze while sniffing, hops, spins and petals when a flower is planted, droopy ears and a shake-off after an error. Idle puppies stretch, wander about, watch butterflies and gulls, greet and play with each other. Hover a puppy and it looks at you; click it for a heart, click three times and it chases its tail.
+- **Lively puppies.** The same kind of step plays out differently each time: a puzzled head tilt or a sneeze while sniffing, hops, spins and petals when a flower is planted, droopy ears and a shake-off after an error. Idle puppies stretch, wander about, watch butterflies and gulls, greet and play with each other. Helpers that are done curl up for a nap by the kennel, each in its own spot, breathing slowly. Hover a puppy and it looks at you; click it for a heart, click three times and it chases its tail.
 - **Nothing pops.** Flowers grow from sprouts, helpers grow in, everything fades in and out.
 - **Explore it like a little game.** Drag to pan, scroll to zoom, double-click to fly closer; click anything for a plain-language explanation.
 - **Immersive mode.** Hide the explanations and the log; keep only the puppies and their speech bubbles.
